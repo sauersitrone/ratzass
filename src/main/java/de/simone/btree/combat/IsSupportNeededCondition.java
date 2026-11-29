@@ -8,13 +8,8 @@ public class IsSupportNeededCondition extends CombatTask {
 
     @Override
     public Status execute() {
-        CombatRequest request = CombatCenter.getRequest(RequestName.CallSupport);
-
+        CombatRequest request = CombatCenter.getRequest(RequestName.CallSupport, false);
         Status status = request != null ? Status.SUCCEEDED : Status.FAILED;
-
-        if (status == Status.SUCCEEDED)
-            sendCommunication("Responding to support request from " + request.squadID);
-
         return status;
     }
 }

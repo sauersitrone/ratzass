@@ -3,6 +3,7 @@ package de.simone.btree.combat;
 import com.badlogic.gdx.ai.btree.Task;
 import com.badlogic.gdx.ai.btree.annotation.TaskAttribute;
 
+import bwapi.Order;
 import de.simone.command.CombatCenter;
 import de.simone.command.CombatCenter.RequestName;
 import de.simone.command.CombatRequest;
@@ -13,24 +14,27 @@ public class MoveTask extends CombatTask {
     @TaskAttribute(required = true)
     public RequestName to;
 
+    private CombatRequest request;
+
+    @Override
+    public void start() {
+        super.start();
+        request = CombatCenter.getRequest(to, true);
+        if (request != null)
+            getObject().move(request.position);
+    }
+
     @Override
     public Status execute() {
-        Squad squad = getObject();
- 
-        // if (getStatus() == Status.RUNNING)
-        //     return squad.status == SquadStatus.Moving ? Status.RUNNING : Status.SUCCEEDED;
-
-        CombatRequest request = CombatCenter.getRequest(to);
-        // Another squad might have already handled the call
-        if (request == null)
+        if(request == null)
             return Status.FAILED;
+        
+        if (!isTimeOut())
+            return Status.RUNNING;
 
-        squad.move(request.position);
-        if (to == RequestName.CallSupport)
-            sendCommunication("Hold on brothers! we are coming !");
-
-        return Status.RUNNING;
+        return getObject().getSquadOrder() == Order.Move ? Status.RUNNING : Status.SUCCEEDED;
     }
+
     @Override
     protected Task<Squad> copyTo(Task<Squad> task) {
         MoveTask copy = (MoveTask) task;

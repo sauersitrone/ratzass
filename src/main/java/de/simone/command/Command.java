@@ -12,7 +12,7 @@ import de.simone.command.StarCraftConstants.OrderStatus;
 public class Command {
     public int id = StarCraftConstants.getNextId();
 
-    // unit that must this commmand execute
+    // unit that must execute this commmand 
     public int unitId = -1;
 
     // represents the target unit for the actions that unitId must execute (eg.
@@ -27,14 +27,14 @@ public class Command {
     public Cause cause = Cause.None;
 
     public String message;
-
     public UnitCommandType order = UnitCommandType.Unknown;
     public UnitType unitType = UnitType.None;
     public TechType techType = TechType.None;
     public UpgradeType upgradeType = UpgradeType.None;
     public Position position = null;
     public TilePosition tilePosition = null;
-    public int trys = 0;
+    public int trys;
+    public Long lastTrys;
 
     @SuppressWarnings("unused")
     private Command() {

@@ -16,7 +16,6 @@ public class RetreatTask extends CombatTask {
     public Status execute() {
         if(!isTimeOut())
             return Status.RUNNING;
-        System.out.println("RetreatTask.execute() " + getObject().getSquadOrder());
         return getObject().getSquadOrder() == Order.Move ? Status.RUNNING : Status.SUCCEEDED;
     }
 }

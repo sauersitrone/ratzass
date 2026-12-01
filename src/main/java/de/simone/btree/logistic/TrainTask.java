@@ -22,7 +22,7 @@ import de.simone.command.UnitsCenter;
  * e.g:
  * i want to train 1 Terran_SCV but i already have 1.
  * - train unitType:"Terran_SCV" increase:1 -> total on the ground: 2
- * - train unitType:"Terran_SCV" total:1 -> total on the ground: 1
+ * - train unitType:"Terran_SCV" total:1 -> total on the ground: 1 (maintains the total number of units specified)
  */
 public class TrainTask extends LogisticTask {
 

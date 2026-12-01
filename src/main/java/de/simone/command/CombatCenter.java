@@ -33,6 +33,15 @@ public class CombatCenter {
     private static List<CombatRequest> squadRequests = new ArrayList<>();
     private static Random random = new Random();
 
+    public static boolean requestSupport(String requester, Position position) {
+        CombatRequest combatRequest = new CombatRequest(requester, RequestName.CallSupport, position);
+        if (!squadRequests.contains(combatRequest)) {
+            squadRequests.add(combatRequest);
+            sendCommunication("Support requested by " + requester + " at " + position.toTilePosition());
+        }
+        return true;
+    }
+
     public static boolean requestPermition(Squad squad, RequestName request) {
         if (request == RequestName.PatrolPosition) {
             Position regionCenter = InformationCenter.getPatrolTarget(squad.getPosition());
@@ -56,10 +65,8 @@ public class CombatCenter {
 
         if (request == RequestName.CallSupport) {
             Position position = squad.getPosition();
-            CombatRequest combatRequest = new CombatRequest(squad, request,
-                    position);
-            squadRequests.add(combatRequest);
-            return true;
+            boolean success = requestSupport(squad.squadID, position);
+            return success;
         }
 
         return false;
@@ -67,7 +74,7 @@ public class CombatCenter {
 
     public static CombatRequest getRequest(Squad squad, RequestName request) {
         CombatRequest request2 = squadRequests.stream()
-                .filter(r -> r.squadID.equals(squad.squadID) &&
+                .filter(r -> r.requester.equals(squad.squadID) &&
                         r.request == request &&
                         r.status == OrderStatus.Queued)
                 .findFirst().orElse(null);
@@ -82,11 +89,11 @@ public class CombatCenter {
      * @param request - the requestName
      * @return the CombatRequest
      */
-    public static CombatRequest getRequest(RequestName request) {
+    public static CombatRequest getRequest(RequestName request, boolean markCompleted) {
         CombatRequest request2 = squadRequests.stream()
                 .filter(r -> r.request == request && r.status == OrderStatus.Queued)
                 .findFirst().orElse(null);
-        if (request2 != null) {
+        if (request2 != null && markCompleted) {
             request2.status = OrderStatus.Completed;
         }
         return request2;
@@ -102,7 +109,11 @@ public class CombatCenter {
     }
 
     public static void sendCommunication(Squad squad, String text) {
-        comms.append(squad.type + " unit " + squad.squadID + ": " + text);
+        sendCommunication(squad.squadID + ": " + text);
+    }
+
+    public static void sendCommunication(String text) {
+        comms.append(text);
         comms.append("\n");
         listeners.forEach(listener -> listener.commsUpdated(comms.toString()));
     }
@@ -119,6 +130,13 @@ public class CombatCenter {
         listeners.add(listener);
     }
 
+    /**
+     * Returns the highest priority target for the given squad. If no priority
+     * target is found, returns the closest enemy.
+     * 
+     * @param squad - the squad
+     * @return the enemy
+     */
     public static Unit getTarget(Squad squad) {
         Unit target = null;
         List<Unit> enemies = CombatCenter.getEnemiesInSight(squad);
@@ -140,11 +158,11 @@ public class CombatCenter {
     }
 
     /**
-     * Return the list of enemy units currently in sight of all members of the given
-     * squad.
+     * Returns the list of enemy units currently in sight of all members of the
+     * given squad.
      * 
-     * @param squad
-     * @return
+     * @param squad - the squad
+     * @return the enemies
      */
     public static List<Unit> getEnemiesInSight(Squad squad) {
         List<DogTag> dTags = squad.getSquadUnits();

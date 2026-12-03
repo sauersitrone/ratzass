@@ -1,5 +1,6 @@
 package de.simone.command;
 
+import java.lang.foreign.Linker.Option;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedList;
@@ -59,12 +60,24 @@ public class LogisticCenter {
             return;
 
         Optional<BuildOrder> optional = buildOrders.stream()
-                .filter(ba -> ba.getStatus() == OrderStatus.Running && ba.unitType == unit.getType())
+                .filter(ba -> (ba.getStatus() == OrderStatus.Issued || ba.getStatus() == OrderStatus.Running)
+                        && ba.unitType == unit.getType())
                 .findFirst();
 
         if (optional.isPresent()) {
             BuildOrder order = optional.get();
             order.setStatus(OrderStatus.Completed);
+        }
+    }
+
+    public static void onUnitCreate(Unit unit) {
+        Optional<BuildOrder> optional = buildOrders.stream()
+                .filter(ba -> ba.getStatus() == OrderStatus.Issued && ba.unitType == unit.getType())
+                .findFirst();
+
+        if (optional.isPresent()) {
+            BuildOrder order = optional.get();
+            order.setStatus(OrderStatus.Running);
         }
     }
 
@@ -158,60 +171,101 @@ public class LogisticCenter {
         }
 
         /**
-         * only 1 build at the time. this avoids selecting adjacent areas to 2 or more
-         * builds. upgrades and research may need the completed building too
+         * check if there is any build order that has been issued. if so return until it
+         * start to run
          */
         optional = buildOrders.stream()
                 .filter(bo -> (bo.action == StarCraftConstants.PlannedAction.build)
-                        && bo.getStatus() == OrderStatus.Running)
+                        && bo.getStatus() == OrderStatus.Issued)
                 .findFirst();
         if (optional.isPresent()) {
-            BuildOrder buildOrder = optional.get();
-            /**
-             * instead of inmeditely return, check if the next in line is a train action. if
-             * it is, allow it to proceed. otherwise, return.
-             */
-            optional = buildOrders.stream()
-                    .filter(bo -> (bo.action == StarCraftConstants.PlannedAction.train)
-                            && bo.getStatus() == OrderStatus.Queued)
-                    .findFirst();
-            if (optional.isPresent()) {
-                BuildOrder trainOrder = optional.get();
-                if (buildOrders.indexOf(buildOrder) != buildOrders.indexOf(trainOrder) + 1) {
-                    listeners.forEach(l -> l.ordersUpdated(buildOrders));
-                    return;
-                }
-            } else {
+            listeners.forEach(l -> l.ordersUpdated(buildOrders));
+            return;
+        }
+
+        /**
+         * check if the next unit to build requred the current building unit to be
+         * completed
+         */
+        Optional<BuildOrder> optionalNext = buildOrders.stream()
+                .filter(bo -> (bo.action == StarCraftConstants.PlannedAction.build)
+                        && bo.getStatus() == OrderStatus.Queued)
+                .findFirst();
+
+        Optional<BuildOrder> optionalCurrent = buildOrders.stream()
+                .filter(bo -> (bo.action == StarCraftConstants.PlannedAction.build)
+                        && bo.getStatus() == OrderStatus.Running)
+                .findFirst();
+
+        if (optionalNext.isPresent() && optionalCurrent.isPresent()) {
+            UnitType nextUnit = optionalNext.get().unitType;
+            UnitType currentUnit = optionalCurrent.get().unitType;
+            Map<UnitType, Integer> requiredUnits = nextUnit.requiredUnits();
+            if (requiredUnits.containsKey(currentUnit)) {
                 listeners.forEach(l -> l.ordersUpdated(buildOrders));
                 return;
             }
         }
 
         /**
-         * start the next queued build or train action
+         * start the next queued build
          */
         optional = buildOrders.stream()
-                .filter(bo -> (bo.action == StarCraftConstants.PlannedAction.build
-                        || bo.action == StarCraftConstants.PlannedAction.train)
+                .filter(bo -> (bo.action == StarCraftConstants.PlannedAction.build)
                         && bo.getStatus() == OrderStatus.Queued)
                 .findFirst();
         if (optional.isPresent()) {
             BuildOrder buildOrder = optional.get();
-            Command command = null;
-            // train
-            if (buildOrder.action == StarCraftConstants.PlannedAction.train) {
-                command = CommandQueue.train(buildOrder.unitType);
-                // silent ignore TODO: check. i dont remember this code :D
-                if (command.status == OrderStatus.Error && command.cause == Cause.Trainer_Full)
-                    return;
-            }
+            Command command = CommandQueue.build(buildOrder.unitType);
+            buildOrder.message = command.message;
+            buildOrder.setStatus(command.status);
 
-            // build
-            if (buildOrder.action == StarCraftConstants.PlannedAction.build)
-                command = CommandQueue.build(buildOrder.unitType);
+            // if command is queued, the build order is considered issued
+            buildOrder.setStatus(command.status == OrderStatus.Queued ? OrderStatus.Issued : command.status);
+            
+            listeners.forEach(l -> l.ordersUpdated(buildOrders));
+            return;
+        }
+
+        /**
+         * check if the current running build order affect a training command
+         */
+        Optional<BuildOrder> currentBuilding = buildOrders.stream()
+                .filter(bo -> (bo.action == StarCraftConstants.PlannedAction.build)
+                        && bo.getStatus() == OrderStatus.Running)
+                .findFirst();
+
+        Optional<BuildOrder> nextTraining = buildOrders.stream()
+                .filter(bo -> (bo.action == StarCraftConstants.PlannedAction.train)
+                        && bo.getStatus() == OrderStatus.Queued)
+                .findFirst();
+
+        if (nextTraining.isPresent() && currentBuilding.isPresent()) {
+            UnitType nextUnit = nextTraining.get().unitType;
+            UnitType currentUnit = currentBuilding.get().unitType;
+            Map<UnitType, Integer> requiredUnits = nextUnit.requiredUnits();
+            if (requiredUnits.containsKey(currentUnit)) {
+                listeners.forEach(l -> l.ordersUpdated(buildOrders));
+                return;
+            }
+        }
+
+        /**
+         * start the next queued training
+         */
+        optional = buildOrders.stream()
+                .filter(bo -> (bo.action == StarCraftConstants.PlannedAction.train)
+                        && bo.getStatus() == OrderStatus.Queued)
+                .findFirst();
+        if (optional.isPresent()) {
+            BuildOrder buildOrder = optional.get();
+            Command command = CommandQueue.train(buildOrder.unitType);
+            // silent ignore if the training facility is full
+            if (command.status == OrderStatus.Error && command.cause == Cause.Trainer_Full)
+                return;
 
             buildOrder.message = command.message;
-            buildOrder.setStatus(OrderStatus.Running);
+            buildOrder.setStatus(OrderStatus.Issued);
             listeners.forEach(l -> l.ordersUpdated(buildOrders));
             return;
         }
@@ -340,7 +394,7 @@ public class LogisticCenter {
 
     private static List<BuildOrder> solve(String voucher, RPDDLProblem pddlProblem) {
         // configure the PDDL problem for the given unit type and quantity
-        pddlProblem.printProblem = true;
+        pddlProblem.printProblem = false;
         String problem = pddlProblem.getPDDLProblem();
 
         // parse and configure the planner

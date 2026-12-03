@@ -180,5 +180,9 @@ public class RBWListener extends DefaultBWListener {
     public void onUnitDiscover(Unit unit) {
         UnitsCenter.onUnitDiscover(unit);
     }
-
+    
+    @Override
+    public void onUnitCreate(Unit unit) {
+        LogisticCenter.onUnitCreate(unit);
+    }
 }

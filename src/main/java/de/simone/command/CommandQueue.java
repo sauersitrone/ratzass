@@ -17,6 +17,7 @@ import de.simone.StarCraftException;
 import de.simone.command.InformationCenter.Defence;
 import de.simone.command.StarCraftConstants.Cause;
 import de.simone.command.StarCraftConstants.OrderStatus;
+import de.simone.command.UnitsCenter.Trainer;
 
 /**
  * represent this app <-> starcraft bridge. This class is the main entry point
@@ -28,6 +29,8 @@ public class CommandQueue {
         Gas
     }
 
+    private static final long MAX_RETRY = 4;
+    private static final long MAX_RETRY_INTERVAL = 1000; // in milliseconds
     private static ArrayList<Command> commands = new ArrayList<Command>();
     private static ArrayList<CommandQueueListener> listeners = new ArrayList<CommandQueueListener>();
 
@@ -43,12 +46,20 @@ public class CommandQueue {
         Game game = RBWListener.bwClient.getGame();
 
         for (Command command : commands) {
-            if (command.status != OrderStatus.Queued)
+            // process only commands that are queued or issued
+            if (command.status != OrderStatus.Queued && command.status != OrderStatus.Issued)
                 continue;
 
-            RBWListener.lastCommand = command;
+            // skip commands that have been issued recently and haven't reached the max
+            // retry limit. this allow the game some time to process the previous attempt
+            // before retrying.
+            if (command.status == OrderStatus.Issued && command.trys < MAX_RETRY
+                    && System.currentTimeMillis() - command.lastTrys < MAX_RETRY_INTERVAL) {
+                continue;
+            }
+
+            command.status = OrderStatus.Issued;
             boolean success = true;
-            boolean ignored = false;
 
             Unit unit = null;
             if (command.unitId != -1)
@@ -76,12 +87,7 @@ public class CommandQueue {
                     success = unit.buildAddon(command.unitType);
                     break;
                 case UnitCommandType.Train:
-                    if (unit.getTrainingQueueCount() == 5) {
-                        command.cause = Cause.Trainer_Full;
-                        ignored = true;
-                    } else {
-                        success = unit.train(command.unitType); // <-----------------------
-                    }
+                    success = unit.train(command.unitType); // <-----------------------
                     break;
                 case UnitCommandType.Research:
                     success = unit.research(command.techType); // ------------------------------
@@ -199,26 +205,24 @@ public class CommandQueue {
                     break;
             }
 
-            // silent ignore
-            if (ignored) {
-                listeners.forEach(listener -> listener.commandIssued(commands));
-                return;
-            }
-
-            if (!success) {
-                command.message = "Minerals:" + RBWListener.currentMinerals +
-                        ", Gas:" + RBWListener.currentGas +
-                        ", Supply:" + RBWListener.currentSupplyLeft;
-                command.trys++;
-            }
-
-            if (command.trys > 20 && !success) {
+            // mark command as error if it has exceeded the max retry limit
+            if (command.trys > MAX_RETRY && !success) {
                 command.status = OrderStatus.Error;
                 listeners.forEach(listener -> listener.commandIssued(commands));
                 return;
             }
 
-            command.status = success ? OrderStatus.Completed : OrderStatus.Queued;
+            // if the command was successful, mark it as completed. else, log the current
+            // game state for debugging purposes
+            if (success)
+                command.status = OrderStatus.Completed;
+            else {
+                command.message = "Minerals:" + RBWListener.currentMinerals +
+                        ", Gas:" + RBWListener.currentGas +
+                        ", Supply:" + RBWListener.currentSupplyLeft;
+                command.trys++;
+                command.lastTrys = System.currentTimeMillis();
+            }
 
             listeners.forEach(listener -> listener.commandIssued(commands));
         }
@@ -304,12 +308,13 @@ public class CommandQueue {
             throw new StarCraftException("The UnitType " + command.unitType + " is not a trainable unit.");
 
         // resolve facility
-        Unit trainer = UnitsCenter.resolveTrainer(unitType);
-        if (trainer == null) {
-            setFail(command, Cause.No_Facility_Available);
+        Trainer trainer = UnitsCenter.resolveTrainer(unitType);
+        if (trainer.unit() == null) {
+            setFail(command, trainer.cause());
             return command;
         }
-        command.unitId = trainer.getID();
+
+        command.unitId = trainer.unit().getID();
         command.unitType = unitType;
         addCommand(command);
         return command;
@@ -353,7 +358,8 @@ public class CommandQueue {
                     .filter(pos -> RBWListener.game.canBuildHere(pos.tilePosition(), unitType)).findFirst();
             if (optional.isEmpty()) {
                 // silent return
-                command.message = "Defences up to date.";
+                command.message = "Defence up to date.";
+                command.status = OrderStatus.Completed;
                 return command;
             }
             command.tilePosition = optional.get().tilePosition();

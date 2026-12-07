@@ -12,6 +12,7 @@ import com.badlogic.gdx.ai.btree.BehaviorTree;
 import bwapi.Order;
 import bwapi.Position;
 import bwapi.TilePosition;
+import bwapi.Unit;
 import bwapi.UnitCommandType;
 import bwapi.UnitType;
 import de.simone.RUtils;
@@ -89,9 +90,9 @@ public class Squad {
     public void recruitMembers() {
         List<UnitType> requiredUnits = getRequiredUnits();
         for (UnitType unitType : requiredUnits) {
-            DogTag unit = UnitsCenter.getDogTags().stream().filter(u -> u.unitType == unitType && "".equals(u.squadID))
-                    .findFirst()
-                    .orElse(null);
+            DogTag unit = UnitsCenter.getDogTags().stream()
+                    .filter(dt -> dt.unitType == unitType && "".equals(dt.squadID) && !dt.unit.isLoaded())
+                    .findFirst().orElse(null);
             if (unit != null) {
                 unit.squadID = squadID;
             }
@@ -149,7 +150,7 @@ public class Squad {
     }
 
     public void retreat() {
-        // silent return if no more retreat. 
+        // silent return if no more retreat.
         if (positionsTracking.isEmpty())
             return;
         // targetPosition = getRetreatPosition(this);
@@ -170,6 +171,15 @@ public class Squad {
         targetPosition = new Position(position.x, position.y);
         CommandQueue.addCommand(UnitCommandType.Attack_Move, this, targetPosition);
         CombatCenter.sendCommunication(this, UnitCommandType.Attack_Move);
+    }
+
+    public boolean focusFire() {
+        Unit target = CombatCenter.getTarget(this);
+        if (target != null) {
+            CommandQueue.addCommand(UnitCommandType.Attack_Unit, this, target.getPosition());
+            CombatCenter.sendCommunication(this, UnitCommandType.Attack_Unit);
+        }
+        return target != null;
     }
 
     /**

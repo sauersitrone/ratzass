@@ -12,6 +12,7 @@ import bwapi.TechType;
 import bwapi.Unit;
 import bwapi.UnitType;
 import bwapi.UpgradeType;
+import de.simone.command.StarCraftConstants.Cause;
 
 /**
  * Manages and tracks all units, unit events, and combat squads.
@@ -19,6 +20,9 @@ import bwapi.UpgradeType;
  * event updates.
  */
 public class UnitsCenter {
+    public record Trainer(Unit unit, Cause cause) {
+    }
+
     private static ArrayList<Squad> squads = new ArrayList<Squad>();
     private static Map<Integer, DogTag> dogTags = new TreeMap<>();
     private static List<UnitsCenterListener> listeners = new ArrayList<>();
@@ -33,6 +37,12 @@ public class UnitsCenter {
      */
     public static void heartBeat() {
         // List<Unit> units = RBWListener.game.getAllUnits();
+
+        // put a call for support if the base is under attack
+        Unit unitUnderAttack = isBaseUnderAttack();
+        if (unitUnderAttack != null) {
+            CombatCenter.requestSupport(unitUnderAttack.getType().toString(), unitUnderAttack.getPosition());
+        }
 
         // remove dead squads
         squads.removeIf(s -> !s.isAlive());
@@ -139,11 +149,33 @@ public class UnitsCenter {
         return null;
     }
 
-    public static Unit resolveTrainer(UnitType unitType) {
+    /**
+     * Resolves a trainer unit for the given unit type. The trainer object
+     * containing
+     * the unit who trains the given unit type and the cause if no suitable trainer
+     * is found.
+     *
+     * @param unitType - the unit
+     * @return the trainer
+     */
+    public static Trainer resolveTrainer(UnitType unitType) {
+        Trainer trainer = null;
         Pair<UnitType, Integer> whatBuilds = unitType.whatBuilds();
+
         List<Unit> units = new ArrayList<>(UnitsCenter.getUnits(whatBuilds.getKey()));
+        if (units.isEmpty()) {
+            trainer = new Trainer(null, Cause.No_Facility_Available);
+            return trainer;
+        }
+
         units.removeIf(u -> u.isTraining() && u.getTrainingQueueCount() == 5);
-        Unit trainer = units.isEmpty() ? null : units.get(random.nextInt(units.size()));
+        if (units.isEmpty()) {
+            trainer = new Trainer(null, Cause.Trainer_Full);
+            return trainer;
+        }
+
+        Unit unit = units.isEmpty() ? null : units.get(random.nextInt(units.size()));
+        trainer = new Trainer(unit, Cause.None);
         return trainer;
     }
 
@@ -263,4 +295,20 @@ public class UnitsCenter {
         }
         return closestUnit;
     }
+
+    public static Unit isBaseUnderAttack() {
+        Unit unitUnderAttack = null;
+        List<Unit> buildings = UnitsCenter.getUnits().stream()
+                .filter(u -> u.getType().isBuilding() || u.getType() == UnitType.Terran_Command_Center)
+                .toList();
+
+        for (Unit building : buildings) {
+            if (building.isUnderAttack()) {
+                unitUnderAttack = building;
+                break;
+            }
+        }
+        return unitUnderAttack;
+    }
+
 }

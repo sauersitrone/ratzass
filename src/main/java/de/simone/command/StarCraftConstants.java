@@ -22,16 +22,19 @@ public class StarCraftConstants {
     public static int getNextId() {
         return idGenerator++;
     }
-    
+
     // general status of a order (eg. buildOrder or combatOrder)
     public enum OrderStatus {
         Queued,
-        Running, // only one order can be running at a time.
+        // Issued value is used to control the time between issuing a build order and the time the SCV
+        // starts building
+        Issued,
+        Running, 
         Error,
         Completed
     }
 
-        public enum Cause {
+    public enum Cause {
         None,
         Unknown,
         No_SCV_Available,
@@ -39,7 +42,8 @@ public class StarCraftConstants {
         No_Facility_Available,
         Trainer_Full,
         No_Bunker_Location,
-        }
+    }
+
     public enum OrderPriority {
         Normal,
         High

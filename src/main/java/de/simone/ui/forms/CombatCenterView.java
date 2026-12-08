@@ -19,6 +19,7 @@ import com.badlogic.gdx.ai.btree.BehaviorTree;
 import com.formdev.flatlaf.FlatClientProperties;
 
 import de.simone.UIUtils;
+import de.simone.command.CombatCenter;
 import de.simone.command.CombatCenterListener;
 import de.simone.command.DogTag;
 import de.simone.command.UnitsCenter;
@@ -67,6 +68,7 @@ public class CombatCenterView extends Form implements UnitsCenterListener, Comba
         splitPane = UIUtils.getSplitPane(getClass().getSimpleName(), placehloder, right, JSplitPane.HORIZONTAL_SPLIT);
         add(splitPane, BorderLayout.CENTER);
         UnitsCenter.addListener(this);
+        CombatCenter.addListener(this);
     }
 
     public JComponent getTitle() {

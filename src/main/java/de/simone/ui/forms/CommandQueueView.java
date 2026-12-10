@@ -36,6 +36,7 @@ public class CommandQueueView extends Form implements CommandQueueListener {
 
     @Override
     public void commandIssued(List<Command> commands) {
+        
         textArea.setText(AsciiTable.getTable(AsciiTable.NO_BORDERS, commands, Arrays.asList(
                 new Column().header("Id").with(c -> "" + c.id),
                 new Column().header("UnitId").with(c -> "" + c.unitId),

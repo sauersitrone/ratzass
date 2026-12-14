@@ -15,21 +15,15 @@ repeat
         train unitType:"Terran_Refinery" total:1
         train unitType:"Terran_SCV" total:7
         exploreChokePoint
-        train unitType:"Terran_Firebat" total:4
         train unitType:"Terran_Bunker" total:2
-        train unitType:"Terran_Firebat" total:8
+        train unitType:"Terran_Academy" total:1
+        # train unitType:"Terran_Barracks" total:2
+        train unitType:"Terran_Firebat" total:6
         loadBunkers
 
         # Create a patrol squad
-        train unitType:"Terran_Marine" total:10
-        createSquad type:"Patrol" members:"10*Terran_Firebat"
-
-        # Create a strike squad
-        # train unitType:"Terran_Medic" total:1
-        # train unitType:"Terran_Firebat" total:2
-        # train unitType:"Terran_SCV" total:1
-        # train unitType:"Terran_Siege_Tank_Tank_Mode" total:2
-        # createSquad type:"Strike" members:"Terran_Medic,2*Terran_Firebat,Terran_SCV,2*Terran_Siege_Tank_Tank_Mode"
+        train unitType:"Terran_Firebat" increase:8
+        createSquad type:"Patrol" members:"8*Terran_Firebat"
 
         ## repair infrastructure
         # repairUnit

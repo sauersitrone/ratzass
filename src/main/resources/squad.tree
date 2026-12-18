@@ -1,63 +1,53 @@
 import isDangerous:"de.simone.btree.combat.IsDangerousCondition"
-import move:"de.simone.btree.combat.MoveTask"
 import isEnemyDetected:"de.simone.btree.combat.IsEnemyDetectedCondition"
 import attack:"de.simone.btree.combat.AttackTask"
-import isThereASupport:"de.simone.btree.combat.IsThereASupportCondition"
-import isSquadInBadShape:"de.simone.btree.combat.IsSquadInBadShapeCondition"
-import mergeSquads:"de.simone.btree.combat.MergeSquadsTask"
-import requestPermition:"de.simone.btree.combat.RequestPermitionTask"
 import isFavorable:"de.simone.btree.combat.IsFavorableCondition"
-import isSupportNeeded:"de.simone.btree.combat.IsSupportNeededCondition"
 import isSquadInCombat:"de.simone.btree.combat.IsSquadInCombatCondition"
 import focusFire:"de.simone.btree.combat.FocusFireTask"
 import retreat:"de.simone.btree.combat.RetreatTask"
-import debug:"de.simone.btree.combat.DebugCombatTask"
+import requestPermition:"de.simone.btree.combat.RequestPermitionTask"
+import isSupportNeeded:"de.simone.btree.combat.IsSupportNeededCondition"
+import move:"de.simone.btree.combat.MoveTask"
 
-# subtree name:"patrol"
-repeat
-    #selector can be used to check the behaviors from highest to lowest priority.
-    selector
-        #execute a series of conditions and actions in a specific order. It succeeds only when all its children succeed.
-        # squad is been annihilated
-        sequence
-            isSquadInBadShape
-            retreat
-        # survival
-        sequence
-            isDangerous
-            retreat
-            requestPermition to:"CallSupport"
-            # may merge with a nearby squad to increase survivability
-        # response to call for support
-        sequence
-            isSupportNeeded
-            move to:"CallSupport"
-        # combat with numeric advantage
-        sequence
-            # add more patrol behaviors like:
-            # - request PrevetiveAttack to arrast the enemy 
-            # - request AttackMision if combatCenter detect something (like supply depot. i presume destroy a supply depot disrupts the enemy economy)
-            isEnemyDetected
-            selector
-                # the squad is engaging in combat. apply military doctrines
-                sequence
-                    isSquadInCombat
-                    focusFire
-                sequence
-                    isFavorable
-                    requestPermition to:"AttackPosition"
-                    attack to:"AttackPosition"
-                sequence
-                    requestPermition to:"CallSupport"
-                    requestPermition to:"AttackPosition"
-                    attack to:"AttackPosition"
-        #patrol
-        sequence
-            requestPermition to:"PatrolPosition"
-            attack to:"PatrolPosition"
+root
+    repeat
+        selector
+            # Fall back if estimated enemy firepower is greater.
+            sequence
+                isDangerous
+                retreat
 
-# Tree definition 
-# root
-#     dynamicGuardSelector
-#         (isPatrolSquad) $patrol
-#         (isAttackSquad) $attack
+            # response to call for support
+            sequence
+                isSupportNeeded
+                move to:"CallSupport"
+
+            # On contact, fight only when the squad has a positive advantage.
+            sequence
+                isEnemyDetected
+                selector
+                    sequence
+                        isFavorable
+                        selector
+                            # Concentrate fire on a high-priority target in combat.
+                            untilFail
+                                sequence
+                                    isSquadInCombat
+                                    isFavorable
+                                    focusFire
+
+                            # Attack-move toward contact when not already engaging.
+                            sequence
+                                requestPermition to:"AttackPosition"
+                                attack to:"AttackPosition"
+
+                    # Disengage if the advantage is absent or uncertain.
+                    retreat
+
+            # Attack-move to an unexplored patrol waypoint.
+            sequence
+                requestPermition to:"PatrolPosition"
+                attack to:"PatrolPosition"
+
+            # Avoid repeatedly requesting a patrol route when none is available.
+            wait seconds:1

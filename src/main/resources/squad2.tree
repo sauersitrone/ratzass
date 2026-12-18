@@ -1,0 +1,57 @@
+import isDangerous:"de.simone.btree.combat.IsDangerousCondition"
+import isEnemyDetected:"de.simone.btree.combat.IsEnemyDetectedCondition"
+import attack:"de.simone.btree.combat.AttackTask"
+import isFavorable:"de.simone.btree.combat.IsFavorableCondition"
+import isSquadInCombat:"de.simone.btree.combat.IsSquadInCombatCondition"
+import focusFire:"de.simone.btree.combat.FocusFireTask"
+import retreat:"de.simone.btree.combat.RetreatTask"
+import requestPermition:"de.simone.btree.combat.RequestPermitionTask"
+
+# Tactical action: fall back if estimated enemy firepower is greater.
+subtree name:"withdrawWhenOutmatched"
+    sequence
+        isDangerous
+        retreat
+
+# Tactical action: keep the squad's weapons on one high-priority target.
+subtree name:"concentrateFire"
+    sequence
+        isSquadInCombat
+        focusFire
+
+# Tactical action: attack-move toward contact only after a favorable assessment.
+subtree name:"advanceWithAdvantage"
+    sequence
+        requestPermition to:"AttackPosition"
+        attack to:"AttackPosition"
+
+# Tactical action: never continue an even or unfavorable engagement by choice.
+subtree name:"engageOnlyWhenFavorable"
+    sequence
+        isFavorable
+        selector
+            $concentrateFire
+            $advanceWithAdvantage
+
+# Contact drill: detect, assess, then focus fire, advance, or disengage.
+subtree name:"contactDrill"
+    sequence
+        isEnemyDetected
+        selector
+            $engageOnlyWhenFavorable
+            retreat
+
+# Attack-move to an unexplored patrol waypoint to search and respond to contact.
+subtree name:"combatPatrol"
+    sequence
+        requestPermition to:"PatrolPosition"
+        attack to:"PatrolPosition"
+
+root
+    repeat
+        selector
+            $withdrawWhenOutmatched
+            $contactDrill
+            $combatPatrol
+            # Avoid repeatedly requesting a patrol route when none is available.
+            wait seconds:1

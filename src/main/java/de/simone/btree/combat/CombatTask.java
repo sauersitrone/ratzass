@@ -10,6 +10,7 @@ import de.simone.command.Squad;
 public abstract class CombatTask extends LeafTask<Squad> {
     float startTime;
     float timeout = 1; // 1 sec
+    boolean printDebug = true;
 
     // i need some how fire an event to the GUI that this task is being executed, so
     // that the GUI can highlight it
@@ -36,6 +37,9 @@ public abstract class CombatTask extends LeafTask<Squad> {
     @Override
     public void start() {
         startTime = GdxAI.getTimepiece().getTime();
+        if (printDebug) {
+            System.out.println(toString());
+        }
     }
 
     @Override

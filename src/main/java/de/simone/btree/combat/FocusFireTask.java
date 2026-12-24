@@ -9,9 +9,18 @@ import de.simone.command.Squad;
 public class FocusFireTask extends CombatTask {
 
     @Override
-    public Status execute() {
+    public void start() {
+        super.start();
         Squad squad = getObject();
-        boolean firing = squad.focusFire();
-        return firing ? Status.SUCCEEDED : Status.FAILED;
+        squad.focusFire();
+
+    }
+
+    @Override
+    public Status execute() {
+        if (!isTimeOut())
+            return Status.RUNNING;
+
+        return Status.SUCCEEDED;
     }
 }
